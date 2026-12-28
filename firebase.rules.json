@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "rounds": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChildren(['code', 'maxPlayers', 'createdAt'])",
+        "code": {
+          ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 16"
+        },
+        "maxPlayers": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12"
+        },
+        "players": {
+          "$playerId": {
+            ".validate": "newData.hasChildren(['name', 'joinedAt']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 24"
+          }
+        },
+        "winner": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['playerId', 'name', 'buzzedAt']) && newData.child('name').isString())"
+        }
+      }
+    }
+  }
+}
