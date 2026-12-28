@@ -33,6 +33,8 @@ const state = {
   resultKey: "",
   resultDeadline: 0,
   playAgainKey: "",
+  helpOpen: false,
+  helpTab: "player",
 };
 
 const { backend, warning } = resolveBackend();
@@ -195,9 +197,14 @@ function phaseHelp(round) {
 
 function renderResult({ won, winnerName, admin = false }) {
   const left = resultSecondsLeft();
+  const headline = won
+    ? `<h1>PULSASTE PRIMERO</h1>`
+    : `<p class="result-line">QUÉ LÁSTIMA</p>
+       <p class="winner-name">${escapeHtml(winnerName)}</p>
+       <p class="result-line">PULSÓ PRIMERO</p>`;
   return `
     <div class="result ${won ? "win" : "lose"}">
-      <h1>${won ? "PULSASTE PRIMERO" : `QUÉ LÁSTIMA ${escapeHtml(winnerName)} PULSÓ PRIMERO`}</h1>
+      ${headline}
       <button class="btn btn-primary" data-action="play-again">Jugar de nuevo</button>
       <p class="muted">${
         admin
@@ -463,6 +470,49 @@ function renderAdminRound() {
   `;
 }
 
+function renderHelp() {
+  const playerHelp = `
+    <ol>
+      <li>Tocá <strong>Soy jugador</strong>.</li>
+      <li>Escribí el código de la ronda y tu nombre.</li>
+      <li>Esperá. Si hay timer, vas a ver la cuenta regresiva.</li>
+      <li>Cuando el botón diga <strong>PULSAR</strong>, tocalo lo más rápido que puedas.</li>
+      <li>Si llegaste primero, ves <strong>PULSASTE PRIMERO</strong>.</li>
+      <li>Si no, ves <strong>QUÉ LÁSTIMA</strong>, el nombre de quien ganó y <strong>PULSÓ PRIMERO</strong>.</li>
+      <li>Tocá <strong>Jugar de nuevo</strong>. Si no lo hacés en 15 segundos, volvés al inicio.</li>
+    </ol>
+  `;
+  const adminHelp = `
+    <ol>
+      <li>Tocá <strong>Soy admin</strong>.</li>
+      <li>Creá la ronda con un código, el máximo de jugadores (hasta 12) y tu nombre: también jugás.</li>
+      <li>Dictá el código. Cada persona entra con código y nombre.</li>
+      <li>Cuando estén listos, tocá <strong>Habilitar ahora</strong> o <strong>Habilitar con timer</strong>.</li>
+      <li>El primero en pulsar gana. Después de la respuesta, tocá <strong>Permitir pulsar de nuevo</strong>.</li>
+      <li><strong>Reiniciar ronda</strong> saca a todos: tienen que volver a entrar.</li>
+    </ol>
+  `;
+  return `
+    <button class="help-fab" data-action="open-help" aria-label="Ayuda">?</button>
+    ${
+      state.helpOpen
+        ? `<div class="help-backdrop" data-action="close-help"></div>
+           <section class="help-sheet" role="dialog" aria-labelledby="help-title">
+             <div class="row">
+               <h2 id="help-title">Ayuda</h2>
+               <button class="btn btn-ghost" data-action="close-help">Cerrar</button>
+             </div>
+             <div class="row help-tabs">
+               <button class="btn ${state.helpTab === "player" ? "btn-primary" : ""}" data-action="help-player">Jugadores</button>
+               <button class="btn ${state.helpTab === "admin" ? "btn-primary" : ""}" data-action="help-admin">Admin</button>
+             </div>
+             ${state.helpTab === "admin" ? adminHelp : playerHelp}
+           </section>`
+        : ""
+    }
+  `;
+}
+
 function render() {
   const app = document.getElementById("app");
   if (state.view === "join") app.innerHTML = renderJoin();
@@ -470,6 +520,7 @@ function render() {
   else if (state.view === "admin") app.innerHTML = renderAdminGate();
   else if (state.view === "admin-round") app.innerHTML = renderAdminRound();
   else app.innerHTML = renderHome();
+  app.insertAdjacentHTML("beforeend", renderHelp());
 }
 
 async function joinAsPlayer(code, name) {
@@ -579,6 +630,27 @@ async function adminAction(fn, notice) {
 document.getElementById("app").addEventListener("click", async (event) => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
+  if (action === "open-help") {
+    state.helpOpen = true;
+    state.helpTab = state.view === "admin" || state.view === "admin-round" ? "admin" : "player";
+    render();
+    return;
+  }
+  if (action === "close-help") {
+    state.helpOpen = false;
+    render();
+    return;
+  }
+  if (action === "help-player") {
+    state.helpTab = "player";
+    render();
+    return;
+  }
+  if (action === "help-admin") {
+    state.helpTab = "admin";
+    render();
+    return;
+  }
   if (action === "go-home") {
     state.view = "home";
     state.error = "";
