@@ -1,0 +1,25 @@
+{
+  "name": "pulsador",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pulsador de trivia para reuniones presenciales",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "node server/local-server.mjs",
+    "dev:web": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs",
+    "start": "node server/local-server.mjs --serve-dist"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,296 @@
+:root {
+  color-scheme: dark;
+  --bg: #101114;
+  --panel: #1b1d23;
+  --text: #f4f1ea;
+  --muted: #b7b1a6;
+  --line: #2d313b;
+  --accent: #e23b2f;
+  --accent-press: #b4271e;
+  --ok: #1f9d63;
+  --warn: #d7a021;
+  --danger: #e23b2f;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  min-height: 100dvh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+#app {
+  min-height: 100dvh;
+}
+
+.screen {
+  min-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) 16px
+    max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brand {
+  font-size: 0.85rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.15;
+}
+
+h1 {
+  font-size: clamp(2rem, 8vw, 3rem);
+}
+
+.lead,
+.muted,
+.banner,
+.error,
+.ok {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.banner {
+  background: #2a2416;
+  color: #f3d48a;
+  border: 1px solid #5a4a1e;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
+.error {
+  color: #ffb4ae;
+}
+
+.ok {
+  color: #9be7c0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #12141a;
+  color: var(--text);
+  border-radius: 12px;
+  padding: 14px 12px;
+  font-size: 1.15rem;
+}
+
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 3px solid #f0c14b;
+  outline-offset: 2px;
+}
+
+.btn {
+  appearance: none;
+  border: 0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+  background: #2c3140;
+  color: var(--text);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+}
+
+.btn-ok {
+  background: var(--ok);
+}
+
+.btn-warn {
+  background: #8a6a12;
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.row > * {
+  flex: 1;
+}
+
+.home-actions {
+  margin-top: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.buzzer-screen {
+  padding: 0;
+  background: #0b0c0f;
+}
+
+.buzzer-top {
+  padding: max(16px, env(safe-area-inset-top)) 16px 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.buzzer-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.buzzer {
+  width: min(78vw, 340px);
+  height: min(78vw, 340px);
+  border-radius: 50%;
+  border: 10px solid #5c1612;
+  background: radial-gradient(circle at 35% 30%, #ff7a6e, var(--accent) 55%, #9d1f18);
+  color: white;
+  font-size: clamp(1.6rem, 7vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 18px 0 #6d1712, var(--shadow);
+}
+
+.buzzer:active:not(:disabled) {
+  transform: translateY(8px);
+  box-shadow: 0 10px 0 #6d1712, var(--shadow);
+  background: var(--accent-press);
+}
+
+.buzzer:disabled {
+  filter: grayscale(0.4);
+  opacity: 0.7;
+  box-shadow: 0 10px 0 #3a3d46, var(--shadow);
+  border-color: #3a3d46;
+  background: #4a4e59;
+}
+
+.result {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.result.win {
+  background: #0f3d28;
+}
+
+.result.lose {
+  background: #2a1616;
+}
+
+.result h1 {
+  font-size: clamp(2.2rem, 10vw, 3.4rem);
+}
+
+.player-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.player-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #12141a;
+  border-radius: 10px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #2c3140;
+  font-size: 0.9rem;
+}
+
+.admin-grid {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .screen.admin {
+    max-width: 720px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}
