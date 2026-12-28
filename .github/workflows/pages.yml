@@ -27,7 +27,7 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - name: Escribir config de Firebase si hay variables del repo
+      - name: Usar config web de Firebase
         env:
           API_KEY: ${{ vars.PULSADOR_FIREBASE_API_KEY }}
           AUTH_DOMAIN: ${{ vars.PULSADOR_FIREBASE_AUTH_DOMAIN }}
@@ -47,6 +47,14 @@ jobs:
             },
           };
           EOF
+          fi
+          if grep -q 'PEGAR_' public/config.js; then
+            echo "public/config.js todavía tiene placeholders de Firebase."
+            exit 1
+          fi
+          if ! grep -q 'pulsador-1ab60-default-rtdb.firebaseio.com' public/config.js && [ -z "$DATABASE_URL" ]; then
+            echo "public/config.js no apunta a la Realtime Database de Pulsador."
+            exit 1
           fi
       - name: Build
         env:

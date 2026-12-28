@@ -20,7 +20,7 @@ Eso levanta:
 - la web en [http://127.0.0.1:5173](http://127.0.0.1:5173)
 - un servidor local de tiempo real en el puerto `8787`
 
-Mientras `public/config.js` tenga los valores de ejemplo (`PEGAR_...`), la app usa ese modo local. Sirve para probar en la misma computadora o en celulares de la misma red, abriendo la IP de la máquina.
+`public/config.js` ya tiene la config web de Firebase. En local, abrí la app con `?backend=local` para usar el servidor de desarrollo en la misma computadora o en celulares de la misma red.
 
 Otros comandos:
 
@@ -58,44 +58,18 @@ Si alguien recarga el celular, sigue en la ronda mientras no se haya reiniciado.
 
 GitHub Pages solo sirve archivos estáticos. El vivo de la ronda no puede vivir en Pages: hace falta Firebase Realtime Database.
 
-No hace falta una cuenta paga. El plan Spark alcanza para esta trivia.
+El proyecto web ya está en [`public/config.js`](public/config.js): `pulsador-1ab60`, con Realtime Database en `https://pulsador-1ab60-default-rtdb.firebaseio.com`. El workflow de Pages publica ese archivo. Si hay variables de Actions (`PULSADOR_FIREBASE_*`), las usa en su lugar.
+
+Falta confirmar en la consola que las reglas de [`firebase.rules.json`](firebase.rules.json) estén publicadas:
 
 1. Entrá a [https://console.firebase.google.com](https://console.firebase.google.com) con la cuenta de Diego.
-2. **Crear un proyecto**, por ejemplo `pulsador-trivia`. Podés desactivar Google Analytics.
-3. En el proyecto: **Compilación → Realtime Database → Crear base de datos**. Elegí una región cercana (por ejemplo `southamerica-east1` si está disponible, si no `us-central1`). Empezá en **modo bloqueado**.
-4. En **Reglas**, pegá el contenido de [`firebase.rules.json`](firebase.rules.json) y publicá.
-5. Arriba a la izquierda: **Configuración del proyecto → Tus apps → Web** (`</>`). Registrá la app `pulsador-web`. Firebase muestra un objeto `firebaseConfig`.
-6. Copiá esos valores a [`public/config.js`](public/config.js):
-
-```js
-window.PULSADOR_CONFIG = {
-  firebase: {
-    apiKey: "...",
-    authDomain: "...firebaseapp.com",
-    databaseURL: "https://....firebaseio.com",
-    projectId: "...",
-    appId: "...",
-  },
-};
-```
-
-`databaseURL` es obligatorio. Si la consola no lo muestra en el snippet, está en Realtime Database, arriba de los datos.
-
-7. Alternativa sin editar el archivo en git: en **Settings → Secrets and variables → Actions → Variables**, creá:
-
-- `PULSADOR_FIREBASE_API_KEY`
-- `PULSADOR_FIREBASE_AUTH_DOMAIN`
-- `PULSADOR_FIREBASE_DATABASE_URL`
-- `PULSADOR_FIREBASE_PROJECT_ID`
-- `PULSADOR_FIREBASE_APP_ID`
-
-El workflow de Pages escribe `public/config.js` con esas variables si están definidas.
+2. Abrí el proyecto `pulsador-1ab60`.
+3. **Compilación → Realtime Database → Reglas**.
+4. Pegá el contenido de `firebase.rules.json` y publicá.
 
 La config web de Firebase viaja en el navegador: no es un secreto de servidor. No pegues claves de cuentas de servicio ni JSON de admin.
 
 Las reglas permiten leer y escribir cualquier ronda si se conoce (o se adivina) el código. El código es la llave de la reunión. No uses esto para datos sensibles.
-
-Si Pages abre y ves el aviso de que falta Firebase, la config sigue con `PEGAR_...`.
 
 ## Cómo publicar en GitHub Pages
 
@@ -105,7 +79,7 @@ El sitio publicado queda en:
 
 Pasos:
 
-1. Configurá Firebase (arriba) y dejá la config web en el repo o en variables de GitHub.
+1. Confirmá que las reglas de Firebase estén publicadas (arriba). La config web ya está en `public/config.js`.
 2. En el repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. El workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) se dispara al pushear a `main` (o a mano desde Actions).
 4. Cuando el job `deploy` termina, Pages muestra la URL.

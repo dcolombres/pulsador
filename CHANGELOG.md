@@ -2,6 +2,11 @@
 
 Todos los cambios importantes de Pulsador. El formato sigue un orden de lo más nuevo a lo más viejo.
 
+## 2026-12-28 — Config web de Firebase
+
+- `public/config.js` usa el proyecto `pulsador-1ab60` para que GitHub Pages pueda sincronizar las rondas.
+- El workflow de Pages publica esa config y falla si todavía quedan placeholders.
+
 ## 2026-12-28 — Ayuda, changelog y estilo de trivia
 
 - Pantalla de quien no ganó, en tres líneas: **QUÉ LÁSTIMA**, el nombre destacado de quien pulsó primero, y **PULSÓ PRIMERO**.
