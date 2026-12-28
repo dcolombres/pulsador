@@ -253,7 +253,63 @@ button:focus-visible {
 }
 
 .result h1 {
-  font-size: clamp(2.2rem, 10vw, 3.4rem);
+  font-size: clamp(1.8rem, 8vw, 3rem);
+  text-wrap: balance;
+}
+
+.result .btn {
+  min-width: min(80vw, 280px);
+}
+
+.countdown-banner {
+  margin: 8px 16px 0;
+  text-align: center;
+  font-size: 1.15rem;
+  color: #f3d48a;
+}
+
+.state-card .state-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.state-waiting {
+  border-color: #5a4a1e;
+}
+
+.state-countdown {
+  border-color: #8a6a12;
+}
+
+.state-armed {
+  border-color: #1f9d63;
+}
+
+.state-locked {
+  border-color: #e23b2f;
+}
+
+.status-armed {
+  background: #1f9d63;
+}
+
+.status-countdown {
+  background: #8a6a12;
+}
+
+.status-locked {
+  background: #e23b2f;
+}
+
+.admin-play .buzzer {
+  width: min(62vw, 240px);
+  height: min(62vw, 240px);
+}
+
+.admin-play .result {
+  min-height: 240px;
+  border-radius: 16px;
 }
 
 .player-list {

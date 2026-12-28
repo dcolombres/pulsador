@@ -22,11 +22,12 @@ Mientras `public/config.js` tenga los valores de ejemplo (`PEGAR_...`), la app u
 
 Para probar el flujo:
 
-1. Abrí **Soy admin**, creá la ronda `RATA2712` con máximo 12.
+1. Abrí **Soy admin**, creá la ronda `RATA2712` con máximo 12 y tu nombre para jugar también.
 2. En otra pestaña o celular, abrí **Soy jugador**, código `RATA2712` y un nombre.
-3. En admin, tocá **Habilitar ahora** o **Habilitar con timer**.
-4. El primer jugador que pulse gana. Los demás ven ese nombre.
-5. **Permitir pulsar de nuevo** limpia el ganador. **Reiniciar ronda** también saca a todos: tienen que volver a entrar.
+3. En admin, tocá **Habilitar ahora** o **Habilitar con timer**. Con timer, los jugadores ven la cuenta regresiva.
+4. El primero que pulse ve **PULSASTE PRIMERO**. Los demás ven **QUÉ LÁSTIMA {nombre} PULSÓ PRIMERO**.
+5. En esa pantalla está **Jugar de nuevo**. Si no lo tocan en 15 segundos, vuelven al inicio.
+6. **Permitir pulsar de nuevo** limpia el ganador. **Reiniciar ronda** también saca a todos: tienen que volver a entrar.
 
 Otros comandos:
 
@@ -101,12 +102,13 @@ Si Pages abre y ves el aviso de que falta Firebase, la config sigue con `PEGAR_.
 ## Cómo dirigir una ronda
 
 1. El admin abre el sitio, entra a **Soy admin** y crea la ronda con un código fácil de dictar, por ejemplo `RATA2712`.
-2. Elige cuántas personas pueden entrar (máximo 12).
+2. Elige cuántas personas pueden entrar (máximo 12) y escribe su nombre: el admin también juega, con controles y pulsador.
 3. Dicta el código. Cada jugador entra con código y nombre. Nombres repetidos no se aceptan.
-4. Cuando están listos, el admin habilita los pulsadores **ahora** o con un **timer** de 1 a 300 segundos.
-5. El primero en pulsar gana. En su pantalla dice **¡Ganaste!**. En las demás, **Ganó** y el nombre.
-6. Después de la respuesta, **Permitir pulsar de nuevo** deja a los mismos jugadores y espera otra habilitación.
-7. **Reiniciar ronda** borra ganador y jugadores. Sirve para empezar de cero con el mismo código.
+4. Cuando están listos, el admin habilita los pulsadores **ahora** o con un **timer** de 1 a 300 segundos. Con timer, cada celular muestra la cuenta regresiva.
+5. El primero en pulsar gana. En su pantalla dice **PULSASTE PRIMERO**. En las demás, **QUÉ LÁSTIMA** y el nombre de quien pulsó primero.
+6. En esa pantalla hay **Jugar de nuevo**. Si no lo tocan en 15 segundos, vuelven a la pantalla inicial.
+7. Después de la respuesta, **Permitir pulsar de nuevo** deja a los mismos jugadores y espera otra habilitación.
+8. **Reiniciar ronda** borra ganador y jugadores. Sirve para empezar de cero con el mismo código.
 
 Si alguien recarga el celular, sigue en la ronda mientras no se haya reiniciado.
 

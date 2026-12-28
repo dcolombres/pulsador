@@ -14,6 +14,7 @@ import {
 
 const PLAYER_KEY = "pulsador.player";
 const ADMIN_KEY = "pulsador.admin";
+const RESULT_MS = 15000;
 
 const state = {
   view: "home",
@@ -26,8 +27,12 @@ const state = {
   joinName: "",
   adminCreateCode: "RATA2712",
   adminMaxPlayers: 12,
+  adminName: "",
   timerSeconds: 5,
   now: Date.now(),
+  resultKey: "",
+  resultDeadline: 0,
+  playAgainKey: "",
 };
 
 const { backend, warning } = resolveBackend();
@@ -67,27 +72,75 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+function winnerKey(round) {
+  if (!round?.winner) return "";
+  return `${round.code}:${round.winner.playerId}:${round.winner.buzzedAt}`;
+}
+
+function goHomeFromResult() {
+  state.resultKey = "";
+  state.resultDeadline = 0;
+  state.playAgainKey = "";
+  state.view = "home";
+  state.error = "";
+  state.notice = "";
+  render();
+}
+
+function syncResultState() {
+  const key = winnerKey(state.round);
+  if (!key) {
+    state.resultKey = "";
+    state.resultDeadline = 0;
+    return;
+  }
+  if (state.resultKey !== key) {
+    state.resultKey = key;
+    state.resultDeadline = Date.now() + RESULT_MS;
+    if (state.playAgainKey !== key) state.playAgainKey = "";
+  }
+  const showingResult =
+    state.player &&
+    (state.view === "player-game" || state.view === "admin-round") &&
+    state.playAgainKey !== key;
+  if (showingResult && Date.now() >= state.resultDeadline) {
+    if (state.view === "admin-round") {
+      state.playAgainKey = key;
+    } else {
+      goHomeFromResult();
+    }
+  }
+}
+
 function watch(code) {
   if (unsubscribe) unsubscribe();
   unsubscribe = null;
   if (!backend || !code) return;
   unsubscribe = backend.subscribe(code, (round) => {
     state.round = round;
-    if (state.player && state.view.startsWith("player") && !round) {
+    const playerView = state.view === "player-game" || state.view === "admin-round";
+    if (state.player && playerView && !round) {
       savePlayer(null);
-      state.view = "join";
-      state.error = "La ronda ya no existe.";
+      if (state.view === "player-game") {
+        state.view = "join";
+        state.error = "La ronda ya no existe.";
+      }
     }
     if (
       state.player &&
       round &&
-      state.view.startsWith("player") &&
+      playerView &&
       !round.players?.[state.player.playerId]
     ) {
       savePlayer(null);
-      state.view = "join";
-      state.notice = "Saliste de la ronda porque se reinició.";
+      if (state.view === "player-game") {
+        state.view = "join";
+        state.notice = "Saliste de la ronda porque se reinició.";
+      } else {
+        state.notice = "La ronda se reinició. Volvé a entrar con tu nombre para jugar.";
+      }
     }
+    syncResultState();
     render();
   });
 }
@@ -96,24 +149,98 @@ function startTicker() {
   if (tickTimer) return;
   tickTimer = setInterval(() => {
     state.now = Date.now();
-    if (state.round && (state.view === "player-game" || state.view === "admin-round")) {
+    syncResultState();
+    if (
+      state.round &&
+      (state.view === "player-game" || state.view === "admin-round")
+    ) {
       render();
     }
   }, 250);
 }
 
+function countdownSeconds(round) {
+  if (!round?.enableAt || state.now >= round.enableAt || round.winner) return null;
+  return Math.max(0, Math.ceil((round.enableAt - state.now) / 1000));
+}
+
+function resultSecondsLeft() {
+  if (!state.resultDeadline) return 0;
+  return Math.max(0, Math.ceil((state.resultDeadline - state.now) / 1000));
+}
+
 function phaseLabel(round) {
   const phase = roundPhase(round, state.now);
-  if (phase === "locked") return `Ganó ${round.winner.name}`;
+  if (phase === "locked") return `${round.winner.name} pulsó primero`;
   if (phase === "armed") return "Pulsadores habilitados";
   if (phase === "countdown") {
-    const left = Math.max(0, Math.ceil((round.enableAt - state.now) / 1000));
-    return `Se habilitan en ${left}s`;
+    return `Cuenta regresiva: ${countdownSeconds(round)}s`;
   }
   return "Esperando habilitación";
 }
 
+function phaseHelp(round) {
+  const phase = roundPhase(round, state.now);
+  if (phase === "locked") {
+    return `${round.winner.name} pulsó primero. Después de la respuesta, permití pulsar de nuevo.`;
+  }
+  if (phase === "armed") return "Los jugadores ya pueden pulsar. El primero gana.";
+  if (phase === "countdown") {
+    return `Los pulsadores se habilitan en ${countdownSeconds(round)} segundos.`;
+  }
+  return "Los jugadores están en espera. Habilitá ahora o con timer.";
+}
+
+function renderResult({ won, winnerName, admin = false }) {
+  const left = resultSecondsLeft();
+  return `
+    <div class="result ${won ? "win" : "lose"}">
+      <h1>${won ? "PULSASTE PRIMERO" : `QUÉ LÁSTIMA ${escapeHtml(winnerName)} PULSÓ PRIMERO`}</h1>
+      <button class="btn btn-primary" data-action="play-again">Jugar de nuevo</button>
+      <p class="muted">${
+        admin
+          ? `Si no tocás, seguís en el panel en ${left}s.`
+          : `Si no tocás, volvés al inicio en ${left}s.`
+      }</p>
+    </div>
+  `;
+}
+
+function renderBuzzer(round, player) {
+  const enabled = buzzersAreEnabled(round, state.now);
+  const countdown = countdownSeconds(round);
+  const waitingNext = Boolean(round.winner);
+  return `
+    <div class="buzzer-top">
+      <div>
+        <div class="brand">${escapeHtml(player.name)}</div>
+        <div class="muted">${escapeHtml(round.code)} · ${playerCount(round)}/${round.maxPlayers}</div>
+      </div>
+      <span class="status-pill">${escapeHtml(phaseLabel(round))}</span>
+    </div>
+    ${
+      countdown !== null
+        ? `<p class="countdown-banner">El pulsador se habilita en <strong>${countdown}</strong></p>`
+        : ""
+    }
+    <div class="buzzer-wrap">
+      <button class="buzzer" data-action="buzz" ${enabled && !waitingNext ? "" : "disabled"}>
+        ${
+          waitingNext
+            ? "LISTO"
+            : enabled
+              ? "PULSAR"
+              : countdown !== null
+                ? `${countdown}`
+                : "ESPERÁ"
+        }
+      </button>
+    </div>
+  `;
+}
+
 function renderHome() {
+  const canContinue = Boolean(state.player);
   return `
     <main class="screen">
       <div class="brand">Trivia en vivo</div>
@@ -122,6 +249,11 @@ function renderHome() {
       ${warning ? `<p class="banner">${escapeHtml(warning)}</p>` : ""}
       ${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ""}
       <div class="home-actions">
+        ${
+          canContinue
+            ? `<button class="btn btn-ok" data-action="continue-round">Seguir como ${escapeHtml(state.player.name)}</button>`
+            : ""
+        }
         <button class="btn btn-primary" data-action="go-join" ${backend ? "" : "disabled"}>Soy jugador</button>
         <button class="btn" data-action="go-admin" ${backend ? "" : "disabled"}>Soy admin</button>
       </div>
@@ -157,43 +289,19 @@ function renderPlayerGame() {
     return renderJoin();
   }
   const winner = round.winner;
-  if (winner) {
+  const key = winnerKey(round);
+  if (winner && state.playAgainKey !== key) {
     const won = winner.playerId === player.playerId;
     return `
       <main class="screen buzzer-screen">
-        <div class="result ${won ? "win" : "lose"}">
-          <div class="brand">${escapeHtml(round.code)}</div>
-          <h1>${won ? "¡Ganaste!" : "Ya pulsaron"}</h1>
-          <p class="lead">${
-            won
-              ? "Fuiste el primero. Respondé ahora."
-              : `Ganó <strong>${escapeHtml(winner.name)}</strong>.`
-          }</p>
-        </div>
+        ${renderResult({ won, winnerName: winner.name })}
       </main>
     `;
   }
 
-  const enabled = buzzersAreEnabled(round, state.now);
-  const countdown =
-    round.enableAt && state.now < round.enableAt
-      ? Math.max(0, Math.ceil((round.enableAt - state.now) / 1000))
-      : null;
-
   return `
     <main class="screen buzzer-screen">
-      <div class="buzzer-top">
-        <div>
-          <div class="brand">${escapeHtml(player.name)}</div>
-          <div class="muted">${escapeHtml(round.code)} · ${playerCount(round)}/${round.maxPlayers}</div>
-        </div>
-        <span class="status-pill">${escapeHtml(phaseLabel(round))}</span>
-      </div>
-      <div class="buzzer-wrap">
-        <button class="buzzer" data-action="buzz" ${enabled ? "" : "disabled"}>
-          ${enabled ? "PULSAR" : countdown !== null ? `${countdown}` : "ESPERÁ"}
-        </button>
-      </div>
+      ${renderBuzzer(round, player)}
     </main>
   `;
 }
@@ -203,7 +311,7 @@ function renderAdminGate() {
     <main class="screen admin">
       <button class="btn btn-ghost" data-action="go-home">Volver</button>
       <h1>Admin</h1>
-      <p class="muted">Creá una ronda o abrí una existente con su código.</p>
+      <p class="muted">Creá una ronda o abrí una existente. Si ponés tu nombre, también jugás.</p>
       ${warning ? `<p class="banner">${escapeHtml(warning)}</p>` : ""}
       ${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ""}
       <form class="card stack" data-form="create-round">
@@ -213,6 +321,9 @@ function renderAdminGate() {
         </label>
         <label>Máximo de jugadores (1 a 12)
           <input name="maxPlayers" type="number" min="1" max="12" value="${escapeHtml(state.adminMaxPlayers)}" required />
+        </label>
+        <label>Tu nombre para jugar
+          <input name="adminName" maxlength="24" value="${escapeHtml(state.adminName)}" placeholder="Diego" required />
         </label>
         <div class="row">
           <button class="btn btn-ghost" type="button" data-action="random-code">Código al azar</button>
@@ -224,9 +335,27 @@ function renderAdminGate() {
         <label>Código
           <input name="code" maxlength="16" placeholder="RATA2712" required />
         </label>
-        <button class="btn" type="submit">Administrar</button>
+        <label>Tu nombre para jugar
+          <input name="adminName" maxlength="24" value="${escapeHtml(state.adminName)}" placeholder="Diego" required />
+        </label>
+        <button class="btn" type="submit">Administrar y jugar</button>
       </form>
     </main>
+  `;
+}
+
+function renderAdminJoin() {
+  return `
+    <section class="card stack">
+      <h2>Jugar también</h2>
+      <p class="muted">Entrá con tu nombre para tener pulsador además de los controles.</p>
+      <form class="stack" data-form="admin-join">
+        <label>Tu nombre
+          <input name="adminName" maxlength="24" value="${escapeHtml(state.adminName)}" required />
+        </label>
+        <button class="btn btn-primary" type="submit">Entrar a jugar</button>
+      </form>
+    </section>
   `;
 }
 
@@ -242,33 +371,52 @@ function renderAdminRound() {
     `;
   }
   const players = playerList(round).sort((a, b) => a.joinedAt - b.joinedAt);
+  const phase = roundPhase(round, state.now);
+  const adminPlayer =
+    state.player && state.player.code === round.code
+      ? round.players?.[state.player.playerId]
+        ? state.player
+        : null
+      : null;
+  const key = winnerKey(round);
+  const showResult = Boolean(round.winner && adminPlayer && state.playAgainKey !== key);
+
   return `
     <main class="screen admin">
       <div class="row">
         <button class="btn btn-ghost" data-action="admin-leave">Salir</button>
-        <span class="status-pill">${escapeHtml(phaseLabel(round))}</span>
+        <span class="status-pill status-${escapeHtml(phase)}">${escapeHtml(phaseLabel(round))}</span>
       </div>
       <h1>Ronda ${escapeHtml(round.code)}</h1>
-      <p class="muted">${playerCount(round)} de ${round.maxPlayers} jugadores</p>
       ${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ""}
       ${state.notice ? `<p class="ok">${escapeHtml(state.notice)}</p>` : ""}
-      <section class="card stack">
-        <h2>Estado</h2>
-        <p>${
-          round.winner
-            ? `Ganó <strong>${escapeHtml(round.winner.name)}</strong>.`
-            : "Todavía no pulsó nadie."
-        }</p>
-        <div class="admin-grid">
-          <button class="btn btn-primary" data-action="enable" ${round.winner ? "disabled" : ""}>Habilitar ahora</button>
-          <form class="row" data-form="timer">
-            <input name="seconds" type="number" min="1" max="300" value="${escapeHtml(state.timerSeconds)}" />
-            <button class="btn btn-warn" type="submit" ${round.winner ? "disabled" : ""}>Habilitar con timer</button>
-          </form>
-          <button class="btn btn-ok" data-action="buzz-again">Permitir pulsar de nuevo</button>
-          <button class="btn" data-action="reset">Reiniciar ronda</button>
-        </div>
+
+      <section class="card stack state-card state-${escapeHtml(phase)}">
+        <h2>Estado de la ronda</h2>
+        <p class="state-title">${escapeHtml(phaseLabel(round))}</p>
+        <p>${escapeHtml(phaseHelp(round))}</p>
+        <p class="muted">${playerCount(round)} de ${round.maxPlayers} jugadores</p>
       </section>
+
+      <section class="card stack">
+        <h2>1. Habilitar pulsadores</h2>
+        <p class="muted">Usalo cuando todos estén listos.</p>
+        <button class="btn btn-primary" data-action="enable" ${round.winner || phase === "armed" ? "disabled" : ""}>Habilitar ahora</button>
+        <form class="stack" data-form="timer">
+          <label>Segundos de cuenta regresiva
+            <input name="seconds" type="number" min="1" max="300" value="${escapeHtml(state.timerSeconds)}" />
+          </label>
+          <button class="btn btn-warn" type="submit" ${round.winner ? "disabled" : ""}>Habilitar con timer</button>
+        </form>
+      </section>
+
+      <section class="card stack">
+        <h2>2. Después de una respuesta</h2>
+        <button class="btn btn-ok" data-action="buzz-again" ${round.winner ? "" : "disabled"}>Permitir pulsar de nuevo</button>
+        <button class="btn" data-action="reset">Reiniciar ronda</button>
+        <p class="muted">Reiniciar saca a todos. Tienen que volver a entrar con el mismo código.</p>
+      </section>
+
       <section class="card stack">
         <h2>Cupo</h2>
         <form class="row" data-form="max-players">
@@ -276,12 +424,35 @@ function renderAdminRound() {
           <button class="btn" type="submit">Guardar máximo</button>
         </form>
       </section>
+
+      ${
+        adminPlayer
+          ? `<section class="card stack admin-play">
+              <h2>Tu pulsador</h2>
+              ${
+                showResult
+                  ? renderResult({
+                      won: round.winner.playerId === adminPlayer.playerId,
+                      winnerName: round.winner.name,
+                      admin: true,
+                    })
+                  : renderBuzzer(round, adminPlayer)
+              }
+            </section>`
+          : renderAdminJoin()
+      }
+
       <section class="card stack">
         <h2>Jugadores</h2>
         ${
           players.length
             ? `<ul class="player-list">${players
-                .map((player) => `<li><span>${escapeHtml(player.name)}</span></li>`)
+                .map((player) => {
+                  const winner = round.winner?.playerId === player.id;
+                  return `<li><span>${escapeHtml(player.name)}${
+                    adminPlayer?.playerId === player.id ? " · vos" : ""
+                  }</span>${winner ? "<strong>Pulsó primero</strong>" : ""}</li>`;
+                })
                 .join("")}</ul>`
             : `<p class="muted">Nadie entró todavía.</p>`
         }
@@ -299,6 +470,15 @@ function render() {
   else app.innerHTML = renderHome();
 }
 
+async function joinAsPlayer(code, name) {
+  const playerId =
+    state.player?.code === code && state.player?.name === name
+      ? state.player.playerId
+      : newPlayerId();
+  await backend.join(code, playerId, name);
+  savePlayer({ code, playerId, name });
+}
+
 async function onJoin(form) {
   const data = new FormData(form);
   const code = normalizeCode(data.get("code"));
@@ -310,9 +490,7 @@ async function onJoin(form) {
     return;
   }
   try {
-    const playerId = state.player?.code === code ? state.player.playerId : newPlayerId();
-    await backend.join(code, playerId, name);
-    savePlayer({ code, playerId, name });
+    await joinAsPlayer(code, name);
     state.view = "player-game";
     state.error = "";
     state.notice = "";
@@ -328,13 +506,17 @@ async function onCreateRound(form) {
   const data = new FormData(form);
   const code = normalizeCode(data.get("code"));
   const maxPlayers = data.get("maxPlayers");
+  const adminName = normalizeName(data.get("adminName"));
   state.adminCreateCode = code;
   state.adminMaxPlayers = maxPlayers;
+  state.adminName = adminName;
   try {
     await backend.createRound(code, maxPlayers);
     saveAdmin(code);
+    await joinAsPlayer(code, adminName);
     state.view = "admin-round";
     state.error = "";
+    state.notice = "";
     watch(code);
     startTicker();
     render();
@@ -346,6 +528,8 @@ async function onCreateRound(form) {
 async function onOpenRound(form) {
   const data = new FormData(form);
   const code = normalizeCode(data.get("code"));
+  const adminName = normalizeName(data.get("adminName"));
+  state.adminName = adminName;
   try {
     const round = await backend.getRound(code);
     if (!round) {
@@ -354,10 +538,24 @@ async function onOpenRound(form) {
     }
     saveAdmin(code);
     state.round = round;
+    await joinAsPlayer(code, adminName);
     state.view = "admin-round";
     state.error = "";
     watch(code);
     startTicker();
+    render();
+  } catch (error) {
+    setError(error.message);
+  }
+}
+
+async function onAdminJoin(form) {
+  const adminName = normalizeName(new FormData(form).get("adminName"));
+  state.adminName = adminName;
+  try {
+    await joinAsPlayer(state.adminCode, adminName);
+    state.error = "";
+    state.notice = "Ya podés jugar y administrar.";
     render();
   } catch (error) {
     setError(error.message);
@@ -385,12 +583,15 @@ document.getElementById("app").addEventListener("click", async (event) => {
     render();
   }
   if (action === "go-join") {
-    state.view = state.player ? "player-game" : "join";
+    state.view = "join";
     state.error = "";
-    if (state.player) {
-      watch(state.player.code);
-      startTicker();
-    }
+    render();
+  }
+  if (action === "continue-round" && state.player) {
+    state.view = state.adminCode === state.player.code ? "admin-round" : "player-game";
+    state.error = "";
+    watch(state.player.code);
+    startTicker();
     render();
   }
   if (action === "go-admin") {
@@ -411,6 +612,11 @@ document.getElementById("app").addEventListener("click", async (event) => {
   }
   if (action === "random-code") {
     state.adminCreateCode = generateCode();
+    render();
+  }
+  if (action === "play-again") {
+    state.playAgainKey = winnerKey(state.round);
+    state.resultDeadline = 0;
     render();
   }
   if (action === "buzz" && state.player) {
@@ -449,12 +655,13 @@ document.getElementById("app").addEventListener("submit", async (event) => {
   if (kind === "join") await onJoin(form);
   if (kind === "create-round") await onCreateRound(form);
   if (kind === "open-round") await onOpenRound(form);
+  if (kind === "admin-join") await onAdminJoin(form);
   if (kind === "timer") {
     const seconds = new FormData(form).get("seconds");
     state.timerSeconds = seconds;
     await adminAction(
       () => backend.startTimer(state.adminCode, seconds),
-      `Los pulsadores se habilitan en ${seconds} segundos.`,
+      `Cuenta regresiva de ${seconds} segundos.`,
     );
   }
   if (kind === "max-players") {
@@ -466,7 +673,11 @@ document.getElementById("app").addEventListener("submit", async (event) => {
   }
 });
 
-if (state.player) {
+if (state.player && state.adminCode && state.player.code === state.adminCode) {
+  state.view = "admin-round";
+  watch(state.adminCode);
+  startTicker();
+} else if (state.player) {
   state.view = "player-game";
   watch(state.player.code);
   startTicker();
