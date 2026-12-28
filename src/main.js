@@ -96,7 +96,8 @@ function syncResultState() {
   }
   if (state.resultKey !== key) {
     state.resultKey = key;
-    state.resultDeadline = Date.now() + RESULT_MS;
+    state.now = Date.now();
+    state.resultDeadline = state.now + RESULT_MS;
     if (state.playAgainKey !== key) state.playAgainKey = "";
   }
   const showingResult =
@@ -166,7 +167,8 @@ function countdownSeconds(round) {
 
 function resultSecondsLeft() {
   if (!state.resultDeadline) return 0;
-  return Math.max(0, Math.ceil((state.resultDeadline - state.now) / 1000));
+  const left = Math.ceil((state.resultDeadline - Date.now()) / 1000);
+  return Math.max(0, Math.min(15, left));
 }
 
 function phaseLabel(round) {
